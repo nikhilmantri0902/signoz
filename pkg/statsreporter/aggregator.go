@@ -4,6 +4,7 @@ import (
 	"context"
 	"sync"
 
+	"github.com/SigNoz/signoz/pkg/errors"
 	"github.com/SigNoz/signoz/pkg/factory"
 	"github.com/SigNoz/signoz/pkg/types/ctxtypes"
 	"github.com/SigNoz/signoz/pkg/types/instrumentationtypes"
@@ -49,7 +50,7 @@ func (aggregator *aggregator) Aggregate(ctx context.Context, orgID valuer.UUID) 
 
 			collectorStats, err := collector.Collect(ctx, orgID)
 			if err != nil {
-				aggregator.settings.Logger().InfoContext(ctx, "failed to collect stats")
+				aggregator.settings.Logger().ErrorContext(ctx, "failed to collect stats", errors.Attr(err))
 				return
 			}
 
