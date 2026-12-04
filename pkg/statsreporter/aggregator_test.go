@@ -14,37 +14,49 @@ import (
 )
 
 func TestAggregateLogsCollectorFailure(t *testing.T) {
-	collectorErr := errors.New(errors.TypeInternal, errors.CodeInternal, "collector failed")
-	var records []slog.Record
-	providerSettings := instrumentationtest.New().ToProviderSettings()
-	providerSettings.Logger = slog.New(newRecordingHandler(&records))
+	testCases := []struct {
+		name string
+	}{
+		{
+			name: "CollectorFails_LoggedAtError",
+		},
+	}
 
-	aggregator := NewAggregator(providerSettings, []StatsCollector{
-		statsCollectorFunc(func(context.Context, valuer.UUID) (map[string]any, error) {
-			return map[string]any{"successful": "stats"}, nil
-		}),
-		statsCollectorFunc(func(context.Context, valuer.UUID) (map[string]any, error) {
-			return nil, collectorErr
-		}),
-	})
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			collectorErr := errors.New(errors.TypeInternal, errors.CodeInternal, "collector failed")
+			var records []slog.Record
+			providerSettings := instrumentationtest.New().ToProviderSettings()
+			providerSettings.Logger = slog.New(newRecordingHandler(&records))
 
-	stats, err := aggregator.Aggregate(context.Background(), valuer.GenerateUUID())
-	require.NoError(t, err)
-	assert.Equal(t, map[string]any{"successful": "stats"}, stats)
-	require.Len(t, records, 1)
-	assert.Equal(t, slog.LevelError, records[0].Level)
-	assert.Equal(t, "failed to collect stats", records[0].Message)
+			aggregator := NewAggregator(providerSettings, []StatsCollector{
+				statsCollectorFunc(func(context.Context, valuer.UUID) (map[string]any, error) {
+					return map[string]any{"successful": "stats"}, nil
+				}),
+				statsCollectorFunc(func(context.Context, valuer.UUID) (map[string]any, error) {
+					return nil, collectorErr
+				}),
+			})
 
-	var loggedErr error
-	records[0].Attrs(func(attr slog.Attr) bool {
-		if attr.Key == "exception" {
-			loggedErr, _ = attr.Value.Any().(error)
-			return false
-		}
-		return true
-	})
-	require.NotNil(t, loggedErr)
-	assert.Same(t, collectorErr, loggedErr)
+			stats, err := aggregator.Aggregate(context.Background(), valuer.GenerateUUID())
+			require.NoError(t, err)
+			assert.Equal(t, map[string]any{"successful": "stats"}, stats)
+			require.Len(t, records, 1)
+			assert.Equal(t, slog.LevelError, records[0].Level)
+			assert.Equal(t, "failed to collect stats", records[0].Message)
+
+			var loggedErr error
+			records[0].Attrs(func(attr slog.Attr) bool {
+				if attr.Key == "exception" {
+					loggedErr, _ = attr.Value.Any().(error)
+					return false
+				}
+				return true
+			})
+			require.NotNil(t, loggedErr)
+			assert.Same(t, collectorErr, loggedErr)
+		})
+	}
 }
 
 type statsCollectorFunc func(context.Context, valuer.UUID) (map[string]any, error)
