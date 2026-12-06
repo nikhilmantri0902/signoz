@@ -1,6 +1,7 @@
 package querybuildertypesv5
 
 import (
+	"fmt"
 	"math"
 	"testing"
 )
@@ -280,6 +281,41 @@ func TestFuncMedian5(t *testing.T) {
 						t.Errorf("funcMedian5() at index %d = %v, want %v", i, gotValues[i], tt.want[i])
 					}
 				}
+			}
+		})
+	}
+}
+
+func TestFuncMedianShortSeries(t *testing.T) {
+	tests := []struct {
+		name     string
+		medianFn func(*TimeSeries) *TimeSeries
+		window   int
+	}{
+		{name: "Median3", medianFn: funcMedian3, window: 3},
+		{name: "Median5", medianFn: funcMedian5, window: 5},
+		{name: "Median7", medianFn: funcMedian7, window: 7},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			for length := 0; length < tt.window; length++ {
+				t.Run(fmt.Sprintf("Length%d", length), func(t *testing.T) {
+					values := make([]float64, length)
+					for i := range values {
+						values[i] = float64(i + 1)
+					}
+
+					gotValues := extractValues(tt.medianFn(createTestTimeSeriesData(values)))
+					if len(gotValues) != len(values) {
+						t.Fatalf("got length %d, want length %d", len(gotValues), len(values))
+					}
+					for i := range gotValues {
+						if gotValues[i] != values[i] {
+							t.Errorf("at index %d = %v, want %v", i, gotValues[i], values[i])
+						}
+					}
+				})
 			}
 		})
 	}

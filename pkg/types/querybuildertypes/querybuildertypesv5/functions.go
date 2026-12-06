@@ -416,8 +416,8 @@ func funcMedian7(result *TimeSeries) *TimeSeries {
 
 // funcMedianN returns the median of N points for each point in a series.
 func funcMedianN(result *TimeSeries, n int) *TimeSeries {
-	// A series with fewer than two points has nothing to smooth
-	if len(result.Values) < 2 {
+	// For series shorter than window size, return original values
+	if len(result.Values) < n {
 		return result
 	}
 
