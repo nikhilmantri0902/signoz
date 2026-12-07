@@ -175,7 +175,7 @@ func ApplyFunction(fn Function, result *TimeSeries) *TimeSeries {
 			return result
 		}
 		step, err := parseFloat64Arg(args[2].Value)
-		if err != nil {
+		if err != nil || step <= 0 {
 			return result
 		}
 		return funcFillZero(result, int64(start), int64(end), int64(step))
@@ -492,6 +492,10 @@ func funcTimeShift(result *TimeSeries, shift float64) *TimeSeries {
 // funcFillZero fills gaps in time series with zeros at regular step intervals
 // It takes start, end, and step parameters (all in milliseconds) to ensure consistent filling.
 func funcFillZero(result *TimeSeries, start, end, step int64) *TimeSeries {
+	if step <= 0 {
+		return result
+	}
+
 	alignedStart := start - (start % step)
 	alignedEnd := end
 
