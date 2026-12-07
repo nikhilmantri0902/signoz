@@ -3,6 +3,9 @@ package querybuildertypesv5
 import (
 	"math"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 // Helper function to create test time series data.
@@ -649,6 +652,91 @@ func TestApplyFunction(t *testing.T) {
 						t.Errorf("ApplyFunction() at index %d = %v, want %v", i, got[i], tt.want[i])
 					}
 				}
+			}
+		})
+	}
+}
+
+func TestApplyFunctionEWMA(t *testing.T) {
+	testCases := []struct {
+		name     string
+		function Function
+		values   []float64
+		want     []float64
+	}{
+		{
+			name: "EWMA3_DefaultAlpha",
+			function: Function{
+				Name: FunctionNameEWMA3,
+			},
+			values: []float64{2, 4, 8},
+			want:   []float64{2, 3, 5.5},
+		},
+		{
+			name: "EWMA5_DefaultAlpha",
+			function: Function{
+				Name: FunctionNameEWMA5,
+			},
+			values: []float64{2, 4, 8},
+			want:   []float64{2, 8.0 / 3.0, 40.0 / 9.0},
+		},
+		{
+			name: "EWMA5_EmptyArgs",
+			function: Function{
+				Name: FunctionNameEWMA5,
+				Args: []FunctionArg{},
+			},
+			values: []float64{2, 4, 8},
+			want:   []float64{2, 8.0 / 3.0, 40.0 / 9.0},
+		},
+		{
+			name: "EWMA7_DefaultAlpha",
+			function: Function{
+				Name: FunctionNameEWMA7,
+			},
+			values: []float64{2, 4, 8},
+			want:   []float64{2, 2.5, 3.875},
+		},
+		{
+			name: "EWMA5_NumericAlpha",
+			function: Function{
+				Name: FunctionNameEWMA5,
+				Args: []FunctionArg{
+					{Value: 0.5},
+				},
+			},
+			values: []float64{2, 4, 8},
+			want:   []float64{2, 3, 5.5},
+		},
+		{
+			name: "EWMA7_StringAlpha",
+			function: Function{
+				Name: FunctionNameEWMA7,
+				Args: []FunctionArg{
+					{Value: "0.5"},
+				},
+			},
+			values: []float64{2, 4, 8},
+			want:   []float64{2, 3, 5.5},
+		},
+		{
+			name: "EWMA5_EmptySeries",
+			function: Function{
+				Name: FunctionNameEWMA5,
+			},
+			values: []float64{},
+			want:   []float64{},
+		},
+	}
+
+	for _, testCase := range testCases {
+		t.Run(testCase.name, func(t *testing.T) {
+			result := ApplyFunction(testCase.function, createTestTimeSeriesData(testCase.values))
+			got := extractValues(result)
+
+			require.Len(t, got, len(testCase.want))
+			for i := range got {
+				assert.InDelta(t, testCase.want[i], got[i], 1e-9)
 			}
 		})
 	}
