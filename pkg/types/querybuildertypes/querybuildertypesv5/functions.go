@@ -257,10 +257,8 @@ func parseFloat64Arg(value any) (float64, error) {
 // getEWMAAlpha calculates the alpha value for EWMA functions.
 func getEWMAAlpha(name FunctionName, args []FunctionArg) float64 {
 	// Try to get alpha from arguments first
-	if len(args) > 0 {
-		if alpha, err := parseFloat64Arg(args[0].Value); err == nil {
-			return alpha
-		}
+	if alpha, err := parseFloat64Arg(args[0].Value); err == nil {
+		return alpha
 	}
 
 	// Default alpha values: alpha = 2 / (n + 1) where n is the window size
