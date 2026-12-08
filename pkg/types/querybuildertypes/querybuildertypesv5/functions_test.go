@@ -3,6 +3,8 @@ package querybuildertypesv5
 import (
 	"math"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
 )
 
 // Helper function to create test time series data.
@@ -884,6 +886,33 @@ func TestFuncFillZero(t *testing.T) {
 	}
 }
 
+func TestFuncFillZero_NonPositiveStep(t *testing.T) {
+	newSeries := func() *TimeSeries {
+		return &TimeSeries{
+			Values: []*TimeSeriesValue{
+				{Timestamp: 1000, Value: 10.0},
+				{Timestamp: 3000, Value: 30.0},
+				{Timestamp: 4000, Value: 40.0},
+			},
+		}
+	}
+
+	testCases := []struct {
+		name string
+		step int64
+	}{
+		{name: "ZeroStep_ReturnsUnchanged", step: 0},
+		{name: "NegativeStep_ReturnsUnchanged", step: -1000},
+	}
+
+	for _, testCase := range testCases {
+		t.Run(testCase.name, func(t *testing.T) {
+			result := funcFillZero(newSeries(), 1000, 4000, testCase.step)
+			assert.Equal(t, newSeries(), result)
+		})
+	}
+}
+
 func TestApplyFunction_FillZero(t *testing.T) {
 	input := &TimeSeries{
 		Values: []*TimeSeriesValue{
@@ -912,5 +941,44 @@ func TestApplyFunction_FillZero(t *testing.T) {
 	if result.Values[1].Timestamp != 2000 || result.Values[1].Value != 0 {
 		t.Errorf("Expected gap to be filled with 0 at timestamp 2000, got %v at %d",
 			result.Values[1].Value, result.Values[1].Timestamp)
+	}
+}
+
+func TestApplyFunction_FillZero_InvalidStep(t *testing.T) {
+	newSeries := func() *TimeSeries {
+		return &TimeSeries{
+			Values: []*TimeSeriesValue{
+				{Timestamp: 1000, Value: 10.0},
+				{Timestamp: 3000, Value: 30.0},
+				{Timestamp: 4000, Value: 40.0},
+			},
+		}
+	}
+
+	testCases := []struct {
+		name string
+		step any
+	}{
+		{name: "ZeroStep_ReturnsUnchanged", step: 0.0},
+		{name: "StringZeroStep_ReturnsUnchanged", step: "0"},
+		{name: "NegativeStep_ReturnsUnchanged", step: -1000.0},
+		{name: "PositiveFractionalStep_ReturnsUnchanged", step: 0.5},
+		{name: "NegativeFractionalStep_ReturnsUnchanged", step: -0.5},
+	}
+
+	for _, testCase := range testCases {
+		t.Run(testCase.name, func(t *testing.T) {
+			fn := Function{
+				Name: FunctionNameFillZero,
+				Args: []FunctionArg{
+					{Value: 1000.0},
+					{Value: 4000.0},
+					{Value: testCase.step},
+				},
+			}
+
+			result := ApplyFunction(fn, newSeries())
+			assert.Equal(t, newSeries(), result)
+		})
 	}
 }
