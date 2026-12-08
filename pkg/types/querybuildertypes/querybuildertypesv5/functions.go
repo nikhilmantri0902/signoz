@@ -328,7 +328,7 @@ func funcAbsolute(result *TimeSeries) *TimeSeries {
 
 // funcRunningDiff returns the running difference of each point.
 func funcRunningDiff(result *TimeSeries) *TimeSeries {
-	for idx := 1; idx < len(result.Values); idx++ {
+	for idx := len(result.Values) - 1; idx >= 1; idx-- {
 		result.Values[idx].Value = result.Values[idx].Value - result.Values[idx-1].Value
 	}
 	// remove the first point

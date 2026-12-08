@@ -3,6 +3,9 @@ package querybuildertypesv5
 import (
 	"math"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 // Helper function to create test time series data.
@@ -286,38 +289,43 @@ func TestFuncMedian5(t *testing.T) {
 }
 
 func TestFuncRunningDiff(t *testing.T) {
-	tests := []struct {
+	testCases := []struct {
 		name   string
 		values []float64
 		want   []float64
 	}{
 		{
-			name:   "test funcRunningDiff",
+			name:   "IncreasingCounter",
 			values: []float64{1, 2, 3},
 			want:   []float64{1, 1}, // diff removes first element
 		},
 		{
-			name:   "test funcRunningDiff with start number as 8",
+			name:   "FlatCounter",
 			values: []float64{8, 8, 8},
 			want:   []float64{0, 0},
 		},
+		{
+			name:   "SteadilyIncreasingCounter",
+			values: []float64{10, 20, 30, 40},
+			want:   []float64{10, 10, 10},
+		},
+		{
+			name:   "VaryingCounterIncrements",
+			values: []float64{5, 9, 15, 16},
+			want:   []float64{4, 6, 1},
+		},
 	}
 
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			result := createTestTimeSeriesData(tt.values)
+	for _, testCase := range testCases {
+		t.Run(testCase.name, func(t *testing.T) {
+			result := createTestTimeSeriesData(testCase.values)
 			got := funcRunningDiff(result)
 			gotValues := extractValues(got)
 
-			if len(gotValues) != len(tt.want) {
-				t.Errorf("funcRunningDiff() got length %d, want length %d", len(gotValues), len(tt.want))
-				return
-			}
-
-			for i := range gotValues {
-				if gotValues[i] != tt.want[i] {
-					t.Errorf("funcRunningDiff() at index %d = %v, want %v", i, gotValues[i], tt.want[i])
-				}
+			require.Len(t, gotValues, len(testCase.want))
+			assert.Equal(t, testCase.want, gotValues)
+			for i, point := range got.Values {
+				assert.Equal(t, int64(i+2), point.Timestamp)
 			}
 		})
 	}
