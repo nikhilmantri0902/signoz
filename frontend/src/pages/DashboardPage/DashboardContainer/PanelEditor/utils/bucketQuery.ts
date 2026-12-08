@@ -1,5 +1,8 @@
 import { ATTRIBUTE_TYPES } from 'constants/queryBuilder';
-import { DEFAULT_PERCENTILE } from 'lib/query/distributionField';
+import {
+	DEFAULT_PERCENTILE,
+	isLogsOrTraces,
+} from 'lib/query/distributionField';
 import type {
 	IBuilderQuery,
 	Query,
@@ -27,10 +30,11 @@ const BUCKET_HISTOGRAM_SPACE_AGGREGATION = 'count';
 
 /**
  * A bucket panel (heatmap, distribution) draws against one bucket axis, so the request
- * takes exactly one enabled query and refuses a formula over the buckets. It keeps the
- * first enabled query (the first when none is) and enables it, since a dropped formula
- * may have been the only output. The per-kind cache restores whatever is dropped here
- * if the panel switches back.
+ * takes exactly one enabled output. Metrics keep their queries and formulas, since a
+ * formula over disabled metric queries is a valid output; the first enabled one stays
+ * enabled (the first query when none is). Logs and traces take no formula and one
+ * query, so only the first enabled query survives there. The per-kind cache restores
+ * whatever is dropped here if the panel switches back.
  *
  * Percentiles go the same way: a histogram bucket panel takes its axis from the `le`
  * labels, so a percentile draws what a count already draws, and the statement builder
@@ -39,26 +43,51 @@ const BUCKET_HISTOGRAM_SPACE_AGGREGATION = 'count';
 export function withSingleBucketQuery(
 	builder: Query['builder'],
 ): Query['builder'] {
-	const [kept] = withSingleEnabledQuery(builder.queryData);
-	if (!kept) {
+	const { queryData, queryFormulas } = builder;
+	if (!queryData.length) {
 		return builder;
 	}
 
+	// Any logs or traces query rules formulas out: a formula could read it.
+	if (queryData.some((query) => isLogsOrTraces(query.dataSource))) {
+		return {
+			...builder,
+			queryData: withSingleEnabledQuery(queryData).map(withBucketCount),
+			queryFormulas: [],
+		};
+	}
+
+	const outputs = [...queryData, ...queryFormulas];
+	const keptIndex = Math.max(
+		0,
+		outputs.findIndex((output) => !output.disabled),
+	);
+	// Only the drawn query takes its axis from `le`; a disabled formula input still
+	// runs as a time series, where its percentile means what it says.
 	return {
 		...builder,
-		queryData: [
-			{
-				...kept,
-				spaceAggregation: withoutPercentile(kept.spaceAggregation),
-				aggregations: kept.aggregations?.map((aggregation) => ({
-					...aggregation,
-					spaceAggregation: withoutPercentile(
-						(aggregation as MetricAggregation).spaceAggregation,
-					),
-				})) as IBuilderQuery['aggregations'],
-			},
-		],
-		queryFormulas: [],
+		queryData: queryData.map((query, index) =>
+			index === keptIndex
+				? withBucketCount({ ...query, disabled: false })
+				: { ...query, disabled: true },
+		),
+		queryFormulas: queryFormulas.map((formula, index) => ({
+			...formula,
+			disabled: queryData.length + index !== keptIndex,
+		})),
+	};
+}
+
+function withBucketCount(query: IBuilderQuery): IBuilderQuery {
+	return {
+		...query,
+		spaceAggregation: withoutPercentile(query.spaceAggregation),
+		aggregations: query.aggregations?.map((aggregation) => ({
+			...aggregation,
+			spaceAggregation: withoutPercentile(
+				(aggregation as MetricAggregation).spaceAggregation,
+			),
+		})) as IBuilderQuery['aggregations'],
 	};
 }
 
