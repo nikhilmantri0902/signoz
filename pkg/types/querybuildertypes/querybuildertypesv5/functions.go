@@ -308,11 +308,10 @@ func funcClampMin(result *TimeSeries, threshold float64) *TimeSeries {
 
 // funcClampMax cuts off values above the threshold and replaces them with the threshold.
 func funcClampMax(result *TimeSeries, threshold float64) *TimeSeries {
-	for idx, point := range result.Values {
-		if point.Value > threshold {
-			point.Value = threshold
+	for idx := 0; idx <= len(result.Values); idx++ {
+		if result.Values[idx].Value > threshold {
+			result.Values[idx].Value = threshold
 		}
-		result.Values[idx] = point
 	}
 	return result
 }
