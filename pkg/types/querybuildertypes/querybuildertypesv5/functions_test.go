@@ -626,6 +626,39 @@ func TestApplyFunction(t *testing.T) {
 			values: []float64{-0.5, 0.4, -0.3, 0.2, -0.1},
 			want:   []float64{0.5, 0.4, 0.3, 0.2, 0.1},
 		},
+		{
+			name: "clampMax function",
+			function: Function{
+				Name: FunctionNameClampMax,
+				Args: []FunctionArg{
+					{Value: 100.0},
+				},
+			},
+			values: []float64{50, 100, 150},
+			want:   []float64{50, 100, 100},
+		},
+		{
+			name: "clampMax function with empty series",
+			function: Function{
+				Name: FunctionNameClampMax,
+				Args: []FunctionArg{
+					{Value: 100.0},
+				},
+			},
+			values: []float64{},
+			want:   []float64{},
+		},
+		{
+			name: "clampMax function with single value",
+			function: Function{
+				Name: FunctionNameClampMax,
+				Args: []FunctionArg{
+					{Value: 100.0},
+				},
+			},
+			values: []float64{150},
+			want:   []float64{100},
+		},
 	}
 
 	for _, tt := range tests {
